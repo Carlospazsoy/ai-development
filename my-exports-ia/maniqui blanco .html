@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Personaje 3D Mate Caminando - Plano General Track Right</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background-color: #050505;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+
+  /* Lienzo vertical 9:16 */
+  .stage {
+    position: relative;
+    width: 450px;
+    height: 800px;
+    background-color: #121212;
+    overflow: hidden;
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85);
+  }
+
+  /* Iluminación ambiental sutil */
+  .ambient-light {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 45%, rgba(245, 245, 240, 0.08) 0%, rgba(18, 18, 18, 0.95) 75%);
+    pointer-events: none;
+  }
+
+  /* Piso con perspectiva y movimiento hacia la izquierda para simular Track Right */
+  .floor-plane {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 200%;
+    height: 280px;
+    background: linear-gradient(180deg, #161616 0%, #0d0d0d 100%);
+    border-top: 1px solid rgba(245, 245, 240, 0.12);
+    animation: trackFloor 2.4s linear infinite;
+  }
+
+  /* Marcas minimalistas en el suelo para notar el desplazamiento de cámara (Track Right) */
+  .floor-grid {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-image: 
+      repeating-linear-gradient(
+        90deg,
+        transparent 0px,
+        transparent 118px,
+        rgba(245, 245, 240, 0.06) 119px,
+        rgba(245, 245, 240, 0.06) 120px
+      );
+  }
+
+  /* Elementos lejanos en el horizonte (paralaje lento para dar profundidad de plano general) */
+  .horizon-markers {
+    position: absolute;
+    bottom: 280px;
+    left: 0;
+    width: 200%;
+    height: 120px;
+    display: flex;
+    justify-content: space-around;
+    align-items: flex-end;
+    opacity: 0.18;
+    animation: trackHorizon 6s linear infinite;
+  }
+
+  .pillar {
+    width: 2px;
+    height: 45px;
+    background: linear-gradient(180deg, transparent, #F5F5F0);
+  }
+  .pillar.tall { height: 85px; }
+  .pillar.accent { background: linear-gradient(180deg, transparent, #FF5E1A); opacity: 0.8; }
+
+  /* Contenedor de cámara: ligero avance de izquierda a derecha (Track Right real) */
+  .camera-rig {
+    position: absolute;
+    bottom: 195px;
+    left: 50%;
+    transform: translateX(-50%);
+    animation: cameraTrackRight 8s ease-in-out infinite alternate;
+  }
+
+  /* Sombra de contacto en el suelo */
+  .ground-shadow {
+    position: absolute;
+    bottom: -8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 95px;
+    height: 18px;
+    background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0) 72%);
+    border-radius: 50%;
+    animation: shadowPulse 0.55s ease-in-out infinite alternate;
+  }
+
+  /* Personaje SVG en plano general (escala contenida para dejar aire arriba y abajo) */
+  .character-svg {
+    width: 150px;
+    height: 270px;
+    overflow: visible;
+    animation: bodyBob 0.55s ease-in-out infinite alternate;
+  }
+
+  /* Puntos de pivote para las articulaciones */
+  #torso-group {
+    transform-origin: 100px 165px;
+    animation: torsoLean 1.1s ease-in-out infinite alternate;
+  }
+
+  #head-group {
+    transform-origin: 100px 92px;
+    animation: headNod 0.55s ease-in-out infinite alternate;
+  }
+
+  #leg-left {
+    transform-origin: 96px 175px;
+    animation: walkLegA 1.1s ease-in-out infinite;
+  }
+
+  #leg-right {
+    transform-origin: 104px 175px;
+    animation: walkLegB 1.1s ease-in-out infinite;
+  }
+
+  #arm-left {
+    transform-origin: 95px 115px;
+    animation: swingArmB 1.1s ease-in-out infinite;
+  }
+
+  #arm-right {
+    transform-origin: 105px 115px;
+    animation: swingArmA 1.1s ease-in-out infinite;
+  }
+
+  /* Keyframes del ciclo de caminata */
+  @keyframes walkLegA {
+    0%   { transform: rotate(26deg); }
+    50%  { transform: rotate(-24deg); }
+    100% { transform: rotate(26deg); }
+  }
+
+  @keyframes walkLegB {
+    0%   { transform: rotate(-24deg); }
+    50%  { transform: rotate(26deg); }
+    100% { transform: rotate(-24deg); }
+  }
+
+  @keyframes swingArmA {
+    0%   { transform: rotate(22deg); }
+    50%  { transform: rotate(-20deg); }
+    100% { transform: rotate(22deg); }
+  }
+
+  @keyframes swingArmB {
+    0%   { transform: rotate(-20deg); }
+    50%  { transform: rotate(22deg); }
+    100% { transform: rotate(-20deg); }
+  }
+
+  @keyframes bodyBob {
+    0%   { transform: translateY(0px); }
+    100% { transform: translateY(-6px); }
+  }
+
+  @keyframes shadowPulse {
+    0%   { transform: translateX(-50%) scale(1); opacity: 0.9; }
+    100% { transform: translateX(-50%) scale(0.86); opacity: 0.65; }
+  }
+
+  @keyframes headNod {
+    0%   { transform: rotate(1deg); }
+    100% { transform: rotate(-2deg); }
+  }
+
+  @keyframes torsoLean {
+    0%   { transform: rotate(3deg); }
+    100% { transform: rotate(5deg); }
+  }
+
+  /* Movimiento de cámara Track Right (desplazamiento continuo hacia la derecha) */
+  @keyframes trackFloor {
+    0%   { transform: translateX(0); }
+    100% { transform: translateX(-240px); }
+  }
+
+  @keyframes trackHorizon {
+    0%   { transform: translateX(0); }
+    100% { transform: translateX(-450px); }
+  }
+
+  @keyframes cameraTrackRight {
+    0%   { transform: translateX(-68%); }
+    100% { transform: translateX(-32%); }
+  }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div class="ambient-light"></div>
+
+  <!-- Horizonte lejano (paralaje lento) -->
+  <div class="horizon-markers">
+    <div class="pillar"></div>
+    <div class="pillar tall"></div>
+    <div class="pillar accent"></div>
+    <div class="pillar"></div>
+    <div class="pillar tall"></div>
+    <div class="pillar"></div>
+    <div class="pillar"></div>
+    <div class="pillar tall"></div>
+    <div class="pillar accent"></div>
+    <div class="pillar"></div>
+    <div class="pillar tall"></div>
+    <div class="pillar"></div>
+  </div>
+
+  <!-- Suelo con cuadrícula sutil desplazándose -->
+  <div class="floor-plane">
+    <div class="floor-grid"></div>
+  </div>
+
+  <!-- Rig de cámara siguiendo al personaje hacia la derecha -->
+  <div class="camera-rig">
+    <div class="ground-shadow"></div>
+
+    <!-- Personaje 3D mate estilizado mirando hacia la derecha -->
+    <svg class="character-svg" viewBox="0 0 200 320">
+      <defs>
+        <!-- Degradados suaves para imitar el volumen 3D mate de arcilla blanca -->
+        <radialGradient id="headGrad" cx="38%" cy="30%" r="65%">
+          <stop offset="0%" stop-color="#FFFFFF"/>
+          <stop offset="55%" stop-color="#DFDFDC"/>
+          <stop offset="100%" stop-color="#9E9E9A"/>
+        </radialGradient>
+
+        <linearGradient id="bodyGrad" x1="20%" y1="0%" x2="85%" y2="100%">
+          <stop offset="0%" stop-color="#F7F7F4"/>
+          <stop offset="60%" stop-color="#D4D4D0"/>
+          <stop offset="100%" stop-color="#969692"/>
+        </linearGradient>
+
+        <linearGradient id="limbBackGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#C8C8C4"/>
+          <stop offset="100%" stop-color="#7E7E7A"/>
+        </linearGradient>
+      </defs>
+
+      <!-- Brazo izquierdo (plano trasero) -->
+      <g id="arm-left">
+        <rect x="87" y="110" width="16" height="52" rx="8" fill="url(#limbBackGrad)"/>
+        <circle cx="95" cy="165" r="9" fill="#8E8E8A"/>
+      </g>
+
+      <!-- Pierna izquierda (plano trasero) -->
+      <g id="leg-left">
+        <rect x="86" y="170" width="20" height="68" rx="10" fill="url(#limbBackGrad)"/>
+        <!-- Pie redondeado -->
+        <rect x="84" y="226" width="36" height="18" rx="9" fill="#8A8A86"/>
+      </g>
+
+      <!-- Torso y cabeza -->
+      <g id="torso-group">
+        <!-- Torso redondeado -->
+        <rect x="78" y="102" width="44" height="82" rx="22" fill="url(#bodyGrad)"/>
+        
+        <!-- Cuello -->
+        <rect x="91" y="90" width="18" height="18" rx="8" fill="#C9C9C5"/>
+
+        <!-- Cabeza grande esférica sin rostro -->
+        <g id="head-group">
+          <ellipse cx="102" cy="54" rx="44" ry="46" fill="url(#headGrad)"/>
+        </g>
+      </g>
+
+      <!-- Pierna derecha (primer plano) -->
+      <g id="leg-right">
+        <rect x="92" y="170" width="21" height="68" rx="10.5" fill="url(#bodyGrad)"/>
+        <!-- Pie redondeado -->
+        <rect x="90" y="226" width="38" height="19" rx="9.5" fill="url(#bodyGrad)"/>
+      </g>
+
+      <!-- Brazo derecho (primer plano) -->
+      <g id="arm-right">
+        <rect x="96" y="110" width="17" height="54" rx="8.5" fill="url(#bodyGrad)"/>
+        <!-- Mano estilizada -->
+        <circle cx="104.5" cy="167" r="9.5" fill="#D8D8D4"/>
+      </g>
+    </svg>
+  </div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maniquí Caminando - 9:16</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background-color: #050505;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+
+  .stage {
+    position: relative;
+    width: 450px;
+    height: 800px;
+    background-color: #121212;
+    overflow: hidden;
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85);
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <canvas id="scene" width="450" height="800"></canvas>
+</div>
+
+<script>
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d');
+
+  const W = canvas.width;
+  const H = canvas.height;
+
+  // Paleta del proyecto
+  const BG_COLOR = '#121212';
+  const BONE_WHITE = '#F5F5F0';
+  const FIRE_ORANGE = '#FF5E1A';
+
+  // Proyección 3D simple con perspectiva
+  const FOV = 460;
+  const CAMERA_Y = -20;
+  const CAMERA_Z = -340;
+
+  function project(x, y, z) {
+    const dz = z - CAMERA_Z;
+    const scale = FOV / Math.max(dz, 40);
+    return {
+      x: W / 2 + x * scale,
+      y: H * 0.48 + (y - CAMERA_Y) * scale,
+      scale: scale
+    };
+  }
+
+  // Dibuja un segmento cilíndrico del maniquí entre dos puntos 3D
+  function drawLimb(p1, p2, r1, r2, color, highlight = false) {
+    const a = project(p1.x, p1.y, p1.z);
+    const b = project(p2.x, p2.y, p2.z);
+
+    const ra = r1 * a.scale;
+    const rb = r2 * b.scale;
+
+    const angle = Math.atan2(b.y - a.y, b.x - a.x);
+    const perp = angle + Math.PI / 2;
+
+    ctx.beginPath();
+    ctx.moveTo(a.x + Math.cos(perp) * ra, a.y + Math.sin(perp) * ra);
+    ctx.lineTo(b.x + Math.cos(perp) * rb, b.y + Math.sin(perp) * rb);
+    ctx.lineTo(b.x - Math.cos(perp) * rb, b.y - Math.sin(perp) * rb);
+    ctx.lineTo(a.x - Math.cos(perp) * ra, a.y - Math.sin(perp) * ra);
+    ctx.closePath();
+
+    ctx.fillStyle = color;
+    ctx.fill();
+
+    if (highlight) {
+      ctx.strokeStyle = FIRE_ORANGE;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+
+  // Dibuja una articulación esférica del maniquí
+  function drawJoint(p, radius, isAccent = false) {
+    const proj = project(p.x, p.y, p.z);
+    const r = radius * proj.scale;
+
+    ctx.beginPath();
+    ctx.arc(proj.x, proj.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = isAccent ? FIRE_ORANGE : '#262624';
+    ctx.fill();
+
+    ctx.lineWidth = Math.max(1.2, 1.8 * proj.scale);
+    ctx.strokeStyle = isAccent ? '#FF8A54' : BONE_WHITE;
+    ctx.stroke();
+  }
+
+  // Dibuja el suelo en perspectiva avanzando hacia el espectador
+  function drawFloor(t) {
+    const horizonY = H * 0.49;
+
+    // Resplandor ambiental cálido en el horizonte
+    const grad = ctx.createRadialGradient(W / 2, horizonY + 30, 10, W / 2, horizonY + 30, 290);
+    grad.addColorStop(0, 'rgba(255, 94, 26, 0.16)');
+    grad.addColorStop(1, 'rgba(18, 18, 18, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Líneas longitudinales de perspectiva
+    ctx.strokeStyle = 'rgba(245, 245, 240, 0.08)';
+    ctx.lineWidth = 1;
+    for (let x = -360; x <= 360; x += 90) {
+      const pFar = project(x, 155, 500);
+      const pNear = project(x, 155, -240);
+      ctx.beginPath();
+      ctx.moveTo(pFar.x, pFar.y);
+      ctx.lineTo(pNear.x, pNear.y);
+      ctx.stroke();
+    }
+
+    // Líneas transversales que se desplazan hacia adelante (efecto caminata)
+    const speed = 135;
+    const spacing = 75;
+    const offset = (t * speed) % spacing;
+
+    for (let z = 500; z >= -240; z -= spacing) {
+      const zPos = z - offset;
+      const pLeft = project(-360, 155, zPos);
+      const pRight = project(360, 155, zPos);
+
+      const alpha = Math.max(0, Math.min(0.16, (500 - zPos) / 2500));
+      ctx.strokeStyle = `rgba(245, 245, 240, ${alpha})`;
+      ctx.beginPath();
+      ctx.moveTo(pLeft.x, pLeft.y);
+      ctx.lineTo(pRight.x, pRight.y);
+      ctx.stroke();
+    }
+  }
+
+  let startTime = null;
+
+  function render(timestamp) {
+    if (!startTime) startTime = timestamp;
+    const t = (timestamp - startTime) / 1000;
+
+    // Fondo limpio
+    ctx.fillStyle = BG_COLOR;
+    ctx.fillRect(0, 0, W, H);
+
+    drawFloor(t);
+
+    // Parámetros del ciclo de caminata
+    const freq = 4.2; // velocidad de pasos
+    const phase = t * freq;
+
+    // Movimiento vertical del cuerpo (sube y baja dos veces por ciclo)
+    const bobY = -Math.abs(Math.sin(phase)) * 7;
+    // Balanceo lateral suave de cadera y hombros
+    const swayX = Math.cos(phase) * 5;
+    const torsoTwist = Math.sin(phase) * 0.14;
+
+    // Coordenadas base del torso
+    const pelvis = { x: swayX, y: 12 + bobY, z: 0 };
+    const chest = { x: swayX * 0.6, y: -58 + bobY, z: -4 };
+    const neck = { x: swayX * 0.4, y: -74 + bobY, z: -6 };
+    const head = { x: swayX * 0.3, y: -102 + bobY, z: -10 };
+
+    // Sombra proyectada en el suelo bajo el maniquí
+    const shadowProj = project(swayX, 155, 0);
+    const shadowScale = 1 - Math.abs(Math.sin(phase)) * 0.12;
+    ctx.beginPath();
+    ctx.ellipse(shadowProj.x, shadowProj.y, 46 * shadowScale, 12 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.fill();
+
+    // Función para calcular una pierna (side: -1 izquierda, +1 derecha)
+    function getLeg(side, pOffset) {
+      const a = phase + pOffset;
+      const hipX = pelvis.x + side * 20;
+      const hipY = pelvis.y + 6;
+      const hipZ = pelvis.z;
+
+      // Ángulo del muslo hacia adelante/atrás
+      const thighAngle = Math.sin(a) * 0.52;
+      // Flexión de rodilla (solo dobla hacia atrás al levantar el paso)
+      const kneeBend = Math.max(0, -Math.cos(a)) * 0.85 + 0.12;
+
+      const thighLen = 68;
+      const shinLen = 68;
+
+      const knee = {
+        x: hipX + side * 2,
+        y: hipY + Math.cos(thighAngle) * thighLen,
+        z: hipZ - Math.sin(thighAngle) * thighLen
+      };
+
+      const shinAngle = thighAngle - kneeBend;
+      const ankle = {
+        x: knee.x,
+        y: knee.y + Math.cos(shinAngle) * shinLen,
+        z: knee.z - Math.sin(shinAngle) * shinLen
+      };
+
+      const foot = {
+        x: ankle.x,
+        y: ankle.y + 8,
+        z: ankle.z - 22
+      };
+
+      return {
+        hip: { x: hipX, y: hipY, z: hipZ },
+        knee,
+        ankle,
+        foot,
+        avgZ: (hipZ + knee.z + ankle.z) / 3
+      };
+    }
+
+    // Función para calcular un brazo (opuesto a la pierna del mismo lado)
+    function getArm(side, pOffset) {
+      const a = phase + pOffset;
+      const shoulderX = chest.x + side * 34 * Math.cos(torsoTwist);
+      const shoulderY = chest.y + 4;
+      const shoulderZ = chest.z + side * 14 * Math.sin(torsoTwist);
+
+      const upperAngle = Math.sin(a) * 0.45;
+      const elbowBend = Math.max(0.15, Math.sin(a) * 0.35 + 0.35);
+
+      const upperLen = 54;
+      const lowerLen = 50;
+
+      const elbow = {
+        x: shoulderX + side * 5,
+        y: shoulderY + Math.cos(upperAngle) * upperLen,
+        z: shoulderZ - Math.sin(upperAngle) * upperLen
+      };
+
+      const lowerAngle = upperAngle + elbowBend;
+      const hand = {
+        x: elbow.x - side * 2,
+        y: elbow.y + Math.cos(lowerAngle) * lowerLen,
+        z: elbow.z - Math.sin(lowerAngle) * lowerLen
+      };
+
+      return {
+        shoulder: { x: shoulderX, y: shoulderY, z: shoulderZ },
+        elbow,
+        hand,
+        avgZ: (shoulderZ + elbow.z + hand.z) / 3
+      };
+    }
+
+    const leftLeg = getLeg(-1, 0);
+    const rightLeg = getLeg(1, Math.PI);
+    const leftArm = getArm(-1, Math.PI);
+    const rightArm = getArm(1, 0);
+
+    // Ordenar elementos por profundidad Z (pintar primero lo que está más atrás)
+    const renderQueue = [
+      {
+        z: leftLeg.avgZ,
+        draw: () => {
+          drawLimb(leftLeg.hip, leftLeg.knee, 13, 10, '#D6D6D0');
+          drawLimb(leftLeg.knee, leftLeg.ankle, 9.5, 7, '#C4C4BE');
+          drawLimb(leftLeg.ankle, leftLeg.foot, 7, 5, '#D6D6D0');
+          drawJoint(leftLeg.hip, 9);
+          drawJoint(leftLeg.knee, 8.5, true);
+          drawJoint(leftLeg.ankle, 6.5);
+        }
+      },
+      {
+        z: rightLeg.avgZ,
+        draw: () => {
+          drawLimb(rightLeg.hip, rightLeg.knee, 13, 10, BONE_WHITE);
+          drawLimb(rightLeg.knee, rightLeg.ankle, 9.5, 7, '#E2E2DC');
+          drawLimb(rightLeg.ankle, rightLeg.foot, 7, 5, BONE_WHITE);
+          drawJoint(rightLeg.hip, 9);
+          drawJoint(rightLeg.knee, 8.5, true);
+          drawJoint(rightLeg.ankle, 6.5);
+        }
+      },
+      {
+        z: 0,
+        draw: () => {
+          // Pelvis y Torso del maniquí
+          drawLimb(pelvis, chest, 22, 29, BONE_WHITE);
+          drawLimb(chest, neck, 11, 8, '#D6D6D0');
+          drawJoint(pelvis, 14, true);
+          drawJoint(chest, 12);
+
+          // Cabeza neutra ovalada con línea guía central sutil
+          const hProj = project(head.x, head.y, head.z);
+          const rx = 20 * hProj.scale;
+          const ry = 26 * hProj.scale;
+
+          ctx.beginPath();
+          ctx.ellipse(hProj.x, hProj.y, rx, ry, swayX * 0.01, 0, Math.PI * 2);
+          ctx.fillStyle = BONE_WHITE;
+          ctx.fill();
+
+          // Visor / línea horizontal minimalista de maniquí
+          ctx.beginPath();
+          ctx.moveTo(hProj.x - rx * 0.75, hProj.y + ry * 0.05);
+          ctx.quadraticCurveTo(hProj.x, hProj.y + ry * 0.16, hProj.x + rx * 0.75, hProj.y + ry * 0.05);
+          ctx.strokeStyle = FIRE_ORANGE;
+          ctx.lineWidth = 2.2 * hProj.scale;
+          ctx.stroke();
+        }
+      },
+      {
+        z: leftArm.avgZ,
+        draw: () => {
+          drawLimb(leftArm.shoulder, leftArm.elbow, 9.5, 7.5, '#E2E2DC');
+          drawLimb(leftArm.elbow, leftArm.hand, 7, 5.5, BONE_WHITE);
+          drawJoint(leftArm.shoulder, 8.5, true);
+          drawJoint(leftArm.elbow, 7);
+          drawJoint(leftArm.hand, 6);
+        }
+      },
+      {
+        z: rightArm.avgZ,
+        draw: () => {
+          drawLimb(rightArm.shoulder, rightArm.elbow, 9.5, 7.5, '#E2E2DC');
+          drawLimb(rightArm.elbow, rightArm.hand, 7, 5.5, BONE_WHITE);
+          drawJoint(rightArm.shoulder, 8.5, true);
+          drawJoint(rightArm.elbow, 7);
+          drawJoint(rightArm.hand, 6);
+        }
+      }
+    ];
+
+    // Mayor Z está más lejos, menor Z está más cerca
+    renderQueue.sort((a, b) => b.z - a.z);
+    renderQueue.forEach(item => item.draw());
+
+    requestAnimationFrame(render);
+  }
+
+  requestAnimationFrame(render);
+</script>
+
+</body>
+</html>

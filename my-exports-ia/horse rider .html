@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Personaje a Caballo Mirando a la Derecha - Track Right</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background-color: #050505;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+
+  /* Lienzo vertical 9:16 */
+  .stage {
+    position: relative;
+    width: 450px;
+    height: 800px;
+    background-color: #121212;
+    overflow: hidden;
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85);
+  }
+
+  /* Iluminación ambiental cálida sutil */
+  .ambient-light {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 48%, rgba(255, 94, 26, 0.08) 0%, rgba(18, 18, 18, 0.96) 75%);
+    pointer-events: none;
+  }
+
+  /* Piso con perspectiva y desplazamiento hacia la izquierda (Track Right) */
+  .floor-plane {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 200%;
+    height: 270px;
+    background: linear-gradient(180deg, #171717 0%, #0c0c0c 100%);
+    border-top: 1.5px solid rgba(245, 245, 240, 0.14);
+    animation: trackFloor 1.8s linear infinite;
+  }
+
+  .floor-grid {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-image: 
+      repeating-linear-gradient(
+        90deg,
+        transparent 0px,
+        transparent 118px,
+        rgba(245, 245, 240, 0.06) 119px,
+        rgba(245, 245, 240, 0.06) 120px
+      );
+  }
+
+  /* Elementos en el horizonte para dar profundidad de plano general */
+  .horizon-markers {
+    position: absolute;
+    bottom: 270px;
+    left: 0;
+    width: 200%;
+    height: 130px;
+    display: flex;
+    justify-content: space-around;
+    align-items: flex-end;
+    opacity: 0.2;
+    animation: trackHorizon 5s linear infinite;
+  }
+
+  .pillar {
+    width: 2px;
+    height: 45px;
+    background: linear-gradient(180deg, transparent, #F5F5F0);
+  }
+  .pillar.tall { height: 90px; }
+  .pillar.accent { background: linear-gradient(180deg, transparent, #FF5E1A); opacity: 0.85; }
+
+  /* Rig de cámara siguiendo al conjunto hacia la derecha */
+  .camera-rig {
+    position: absolute;
+    bottom: 185px;
+    left: 50%;
+    transform: translateX(-50%);
+    animation: cameraTrackRight 8s ease-in-out infinite alternate;
+  }
+
+  /* Sombra en el suelo */
+  .ground-shadow {
+    position: absolute;
+    bottom: 12px;
+    left: 48%;
+    transform: translateX(-50%);
+    width: 155px;
+    height: 20px;
+    background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0) 72%);
+    border-radius: 50%;
+    animation: shadowPulse 0.42s ease-in-out infinite alternate;
+  }
+
+  /* Escena SVG del jinete y el caballo (Plano general) */
+  .scene-svg {
+    width: 245px;
+    height: 310px;
+    overflow: visible;
+  }
+
+  /* Movimiento de galope/trote del caballo */
+  #horse-assembly {
+    transform-origin: 130px 210px;
+    animation: horseGallopBounce 0.42s ease-in-out infinite alternate;
+  }
+
+  /* Rebote ligero desfasado del jinete sobre la montura */
+  #rider-assembly {
+    transform-origin: 118px 155px;
+    animation: riderBounce 0.42s ease-in-out 0.08s infinite alternate;
+  }
+
+  #rider-head {
+    transform-origin: 120px 92px;
+    animation: headNod 0.42s ease-in-out infinite alternate;
+  }
+
+  /* Patas del caballo */
+  #front-leg-back {
+    transform-origin: 156px 212px;
+    animation: legSwingA 0.84s ease-in-out infinite;
+  }
+  #front-leg-front {
+    transform-origin: 146px 215px;
+    animation: legSwingB 0.84s ease-in-out infinite;
+  }
+  #back-leg-back {
+    transform-origin: 96px 212px;
+    animation: legSwingB 0.84s ease-in-out infinite;
+  }
+  #back-leg-front {
+    transform-origin: 84px 215px;
+    animation: legSwingA 0.84s ease-in-out infinite;
+  }
+
+  /* Cola y crin con movimiento orgánico */
+  #horse-tail {
+    transform-origin: 68px 186px;
+    animation: tailWave 0.6s ease-in-out infinite alternate;
+  }
+
+  #horse-head-neck {
+    transform-origin: 155px 180px;
+    animation: horseHeadBob 0.42s ease-in-out infinite alternate;
+  }
+
+  /* Keyframes */
+  @keyframes horseGallopBounce {
+    0%   { transform: translateY(0px) rotate(-1.5deg); }
+    100% { transform: translateY(-9px) rotate(2deg); }
+  }
+
+  @keyframes riderBounce {
+    0%   { transform: translateY(0px) rotate(1deg); }
+    100% { transform: translateY(-11px) rotate(4deg); }
+  }
+
+  @keyframes headNod {
+    0%   { transform: rotate(0deg); }
+    100% { transform: rotate(3.5deg); }
+  }
+
+  @keyframes horseHeadBob {
+    0%   { transform: rotate(-2deg); }
+    100% { transform: rotate(3deg); }
+  }
+
+  @keyframes tailWave {
+    0%   { transform: rotate(-6deg); }
+    100% { transform: rotate(10deg); }
+  }
+
+  @keyframes legSwingA {
+    0%   { transform: rotate(28deg); }
+    50%  { transform: rotate(-26deg); }
+    100% { transform: rotate(28deg); }
+  }
+
+  @keyframes legSwingB {
+    0%   { transform: rotate(-26deg); }
+    50%  { transform: rotate(28deg); }
+    100% { transform: rotate(-26deg); }
+  }
+
+  @keyframes shadowPulse {
+    0%   { transform: translateX(-50%) scale(1.04); opacity: 0.9; }
+    100% { transform: translateX(-50%) scale(0.85); opacity: 0.6; }
+  }
+
+  @keyframes trackFloor {
+    0%   { transform: translateX(0); }
+    100% { transform: translateX(-240px); }
+  }
+
+  @keyframes trackHorizon {
+    0%   { transform: translateX(0); }
+    100% { transform: translateX(-450px); }
+  }
+
+  @keyframes cameraTrackRight {
+    0%   { transform: translateX(-66%); }
+    100% { transform: translateX(-34%); }
+  }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div class="ambient-light"></div>
+
+  <!-- Horizonte lejano -->
+  <div class="horizon-markers">
+    <div class="pillar"></div>
+    <div class="pillar tall"></div>
+    <div class="pillar accent"></div>
+    <div class="pillar"></div>
+    <div class="pillar tall"></div>
+    <div class="pillar"></div>
+    <div class="pillar"></div>
+    <div class="pillar tall"></div>
+    <div class="pillar accent"></div>
+    <div class="pillar"></div>
+    <div class="pillar tall"></div>
+    <div class="pillar"></div>
+  </div>
+
+  <!-- Suelo -->
+  <div class="floor-plane">
+    <div class="floor-grid"></div>
+  </div>
+
+  <!-- Conjunto Jinete + Caballo (ambos mirando hacia la derecha) -->
+  <div class="camera-rig">
+    <div class="ground-shadow"></div>
+
+    <svg class="scene-svg" viewBox="0 0 260 320">
+      <defs>
+        <!-- Filtro sutil para dar textura orgánica de trazo tipo lápiz/crayón al caballo -->
+        <filter id="crayonTexture" x="-10%" y="-10%" width="120%" height="120%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" result="noise"/>
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.8" xChannelSelector="R" yChannelSelector="G"/>
+        </filter>
+      </defs>
+
+      <!-- GRUPO DEL CABALLO (Mirando a la derecha) -->
+      <g id="horse-assembly" filter="url(#crayonTexture)">
+        
+        <!-- Cola marrón oscuro a la izquierda -->
+        <path id="horse-tail" 
+              d="M 72 184 C 46 176, 36 198, 42 222 C 45 232, 56 232, 58 220 C 60 208, 66 198, 75 196 Z" 
+              fill="#6E5041" stroke="#4E382D" stroke-width="2.5" stroke-linejoin="round"/>
+
+        <!-- Pata trasera izquierda (plano de fondo) -->
+        <g id="back-leg-back">
+          <path d="M 90 208 L 88 256 L 103 256 L 105 208 Z" fill="#C97E34" stroke="#5A4032" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M 88 244 L 88 256 C 88 260, 103 260, 103 256 L 103 244 Z" fill="#5E4335" stroke="#4A3429" stroke-width="2.2"/>
+        </g>
+
+        <!-- Pata delantera izquierda (plano de fondo) -->
+        <g id="front-leg-back">
+          <path d="M 150 208 L 152 256 L 167 256 L 165 208 Z" fill="#C97E34" stroke="#5A4032" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M 152 244 L 152 256 C 152 260, 167 260, 167 256 L 167 244 Z" fill="#5E4335" stroke="#4A3429" stroke-width="2.2"/>
+        </g>
+
+        <!-- Cuerpo / Torso del caballo -->
+        <path d="M 70 185 C 70 168, 165 168, 168 188 C 171 212, 155 222, 118 222 C 82 222, 68 210, 70 185 Z" 
+              fill="#DF8E3C" stroke="#5A4032" stroke-width="2.8" stroke-linejoin="round"/>
+
+        <!-- Pata trasera derecha (primer plano) -->
+        <g id="back-leg-front">
+          <path d="M 76 210 L 75 262 L 92 262 L 94 210 Z" fill="#DF8E3C" stroke="#5A4032" stroke-width="2.8" stroke-linejoin="round"/>
+          <path d="M 75 248 L 75 262 C 75 266, 92 266, 92 262 L 92 248 Z" fill="#6E5041" stroke="#4E382D" stroke-width="2.5"/>
+        </g>
+
+        <!-- Pata delantera derecha (primer plano) -->
+        <g id="front-leg-front">
+          <path d="M 138 210 L 140 262 L 157 262 L 155 210 Z" fill="#DF8E3C" stroke="#5A4032" stroke-width="2.8" stroke-linejoin="round"/>
+          <path d="M 140 248 L 140 262 C 140 266, 157 266, 157 262 L 157 248 Z" fill="#6E5041" stroke="#4E382D" stroke-width="2.5"/>
+        </g>
+
+        <!-- Cuello, crin y cabeza mirando a la DERECHA -->
+        <g id="horse-head-neck">
+          <!-- Crin marrón detrás del cuello (lado izquierdo del cuello) -->
+          <path d="M 136 122 C 122 126, 122 138, 128 144 C 120 150, 120 162, 127 168 C 122 174, 124 182, 134 184 L 146 178 L 145 125 Z" 
+                fill="#6E5041" stroke="#4E382D" stroke-width="2.5" stroke-linejoin="round"/>
+
+          <!-- Cuello y cabeza -->
+          <path d="M 134 182 L 142 124 C 144 112, 166 110, 178 122 L 204 146 C 214 156, 206 176, 190 176 L 172 174 L 166 192 Z" 
+                fill="#DF8E3C" stroke="#5A4032" stroke-width="2.8" stroke-linejoin="round"/>
+
+          <!-- Flequillo entre orejas -->
+          <path d="M 148 115 C 154 108, 168 108, 172 118 C 165 122, 154 122, 148 115 Z" 
+                fill="#6E5041" stroke="#4E382D" stroke-width="2.4"/>
+
+          <!-- Oreja trasera -->
+          <path d="M 146 116 L 143 96 L 155 112 Z" fill="#DF8E3C" stroke="#5A4032" stroke-width="2.5" stroke-linejoin="round"/>
+          <!-- Oreja delantera -->
+          <path d="M 162 116 L 166 95 L 175 115 Z" fill="#DF8E3C" stroke="#5A4032" stroke-width="2.5" stroke-linejoin="round"/>
+
+          <!-- Hocico marrón claro a la derecha -->
+          <path d="M 186 144 C 202 142, 214 154, 208 168 C 203 177, 187 177, 182 168 C 179 160, 180 148, 186 144 Z" 
+                fill="#9E7B66" stroke="#5A4032" stroke-width="2.5"/>
+
+          <!-- Fosas nasales y sonrisa del caballo -->
+          <circle cx="198" cy="154" r="1.6" fill="#4E382D"/>
+          <circle cx="204" cy="156" r="1.6" fill="#4E382D"/>
+          <path d="M 192 168 Q 198 172 204 166" fill="none" stroke="#4E382D" stroke-width="2" stroke-linecap="round"/>
+
+          <!-- Ojo derecho -->
+          <ellipse cx="173" cy="136" rx="3.5" ry="4.5" fill="#4E382D"/>
+        </g>
+      </g>
+
+      <!-- GRUPO DEL PERSONAJE JINETE (Estilo blanco contorno negro grueso, mirando a la DERECHA) -->
+      <g id="rider-assembly">
+        <!-- Cuerpo blanco sentado sobre el lomo -->
+        <path d="M 102 118 
+                 C 98 135, 96 158, 98 174 
+                 C 100 184, 114 186, 120 186 
+                 L 124 206 
+                 C 125 212, 138 212, 139 205 
+                 L 136 180 
+                 C 136 172, 134 158, 132 118 Z" 
+              fill="#FFFFFF" stroke="#000000" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+        <!-- Brazo derecho sujetando rienda / hacia adelante -->
+        <path d="M 116 130 
+                 C 118 148, 128 158, 146 158 
+                 C 152 158, 152 148, 145 147 
+                 C 134 146, 129 140, 127 128" 
+              fill="#FFFFFF" stroke="#000000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+
+        <!-- Rienda sutil hacia el cuello del caballo -->
+        <path d="M 148 154 Q 162 158 176 152" fill="none" stroke="#000000" stroke-width="2.2" stroke-linecap="round"/>
+
+        <!-- Cabeza grande redonda mirando a la DERECHA -->
+        <g id="rider-head">
+          <ellipse cx="122" cy="84" rx="37" ry="35" fill="#FFFFFF" stroke="#000000" stroke-width="4.2"/>
+          
+          <!-- Línea del mentón -->
+          <path d="M 116 118 Q 128 119 138 115" fill="none" stroke="#000000" stroke-width="3.8" stroke-linecap="round"/>
+
+          <!-- Ojos desplazados hacia la derecha para mirar hacia adelante -->
+          <circle cx="132" cy="82" r="3.4" fill="#000000"/>
+          <circle cx="149" cy="82" r="3.4" fill="#000000"/>
+
+          <!-- Sonrisa desplazada hacia la derecha -->
+          <path d="M 131 94 Q 141 100 150 94" fill="none" stroke="#000000" stroke-width="3.4" stroke-linecap="round"/>
+        </g>
+      </g>
+
+    </svg>
+  </div>
+</div>
+
+</body>
+</html>

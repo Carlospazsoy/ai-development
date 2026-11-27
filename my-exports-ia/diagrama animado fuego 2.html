@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mapa Conceptual - Elementos del Fuego</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background-color: #050505;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: 'Inter', sans-serif;
+    overflow: hidden;
+  }
+
+  /* Lienzo vertical 9:16 */
+  .stage {
+    position: relative;
+    width: 450px;
+    height: 800px;
+    background-color: #121212;
+    overflow: hidden;
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85);
+  }
+
+  /* Iluminación ambiental cálida */
+  .ambient-glow {
+    position: absolute;
+    width: 620px;
+    height: 620px;
+    background: radial-gradient(circle, rgba(255, 94, 26, 0.16) 0%, rgba(18, 18, 18, 0) 68%);
+    top: 32%;
+    left: -18%;
+    pointer-events: none;
+    animation: pulseGlow 5s ease-in-out infinite alternate;
+  }
+
+  /* Cámara virtual con paneo y zoom cinematográfico */
+  .camera {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-origin: center center;
+    animation: cameraMove 9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  /* Título principal con glow difuso */
+  .main-title {
+    position: absolute;
+    top: 68px;
+    width: 100%;
+    text-align: center;
+    color: #F5F5F0;
+    font-size: 27px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    line-height: 1.2;
+    text-shadow: 0 0 25px rgba(245, 245, 240, 0.32);
+    opacity: 0;
+    animation: fadeUp 0.85s ease-out 0.2s forwards;
+  }
+
+  .main-title span {
+    color: #FF5E1A;
+    text-shadow: 0 0 25px rgba(255, 94, 26, 0.55);
+  }
+
+  /* Líneas SVG animadas */
+  svg.connections {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .line-path {
+    fill: none;
+    stroke: #F5F5F0;
+    stroke-width: 2;
+    stroke-linecap: round;
+    opacity: 0.6;
+    stroke-dasharray: 320;
+    stroke-dashoffset: 320;
+  }
+
+  /* Conexiones entre los 3 elementos */
+  .tri-left  { animation: drawLine 1.1s ease-out 1.4s forwards; }
+  .tri-right { animation: drawLine 1.1s ease-out 1.6s forwards; }
+  .tri-base  { animation: drawLine 1.1s ease-out 1.9s forwards; }
+
+  /* Convergencia naranja hacia el núcleo central */
+  .core-line {
+    stroke: #FF5E1A;
+    stroke-width: 2.2;
+    opacity: 0.95;
+    stroke-dasharray: 180;
+    stroke-dashoffset: 180;
+  }
+  .to-core-1 { animation: drawCore 0.9s ease-out 2.7s forwards; }
+  .to-core-2 { animation: drawCore 0.9s ease-out 2.85s forwards; }
+  .to-core-3 { animation: drawCore 0.9s ease-out 3.0s forwards; }
+
+  /* Nodos de los 3 elementos */
+  .element-node {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 130px;
+    text-align: center;
+    opacity: 0;
+  }
+
+  .node-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: rgba(245, 245, 240, 0.06);
+    border: 1px solid rgba(245, 245, 240, 0.22);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 8px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55);
+  }
+
+  .node-title {
+    color: #F5F5F0;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+  }
+
+  .node-sub {
+    color: rgba(245, 245, 240, 0.6);
+    font-size: 11px;
+    margin-top: 2px;
+  }
+
+  /* Posición de los 3 vértices del triángulo */
+  .pos-calor {
+    top: 175px;
+    left: 50%;
+    transform: translateX(-50%);
+    animation: fadeCenter 0.8s ease-out 0.7s forwards;
+  }
+
+  .pos-combustible {
+    top: 470px;
+    left: 28px;
+    animation: fadeUp 0.8s ease-out 1.0s forwards;
+  }
+
+  .pos-oxigeno {
+    top: 470px;
+    right: 28px;
+    animation: fadeUp 0.8s ease-out 1.2s forwards;
+  }
+
+  /* Núcleo central: Combustión / Fuego */
+  .fire-core {
+    position: absolute;
+    top: 342px;
+    left: 50%;
+    transform: translateX(-50%) scale(0.85);
+    width: 118px;
+    height: 118px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 94, 26, 0.28) 0%, rgba(28, 28, 28, 0.92) 75%);
+    border: 2px solid #FF5E1A;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    box-shadow: 0 0 40px rgba(255, 94, 26, 0.55);
+    opacity: 0;
+    animation: coreIgnite 0.9s cubic-bezier(0.22, 1, 0.36, 1) 3.4s forwards;
+  }
+
+  .core-label {
+    color: #FF5E1A;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    margin-top: 4px;
+    text-shadow: 0 0 12px rgba(255, 94, 26, 0.6);
+  }
+
+  /* Tarjeta inferior explicativa (estilo papel/cristal oscuro) */
+  .summary-card {
+    position: absolute;
+    bottom: 68px;
+    left: 50%;
+    transform: translateX(-50%) translateY(15px);
+    width: 360px;
+    padding: 16px 20px;
+    border-radius: 14px;
+    background: rgba(26, 26, 26, 0.88);
+    border: 1px solid rgba(245, 245, 240, 0.14);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 18px 45px rgba(0, 0, 0, 0.75);
+    text-align: center;
+    opacity: 0;
+    animation: cardUp 0.85s ease-out 4.1s forwards;
+  }
+
+  .summary-card p {
+    color: #F5F5F0;
+    font-size: 13px;
+    line-height: 1.45;
+    font-weight: 400;
+  }
+
+  .summary-card strong {
+    color: #FF5E1A;
+    font-weight: 600;
+  }
+
+  /* Keyframes */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeCenter {
+    from { opacity: 0; transform: translateX(-50%) translateY(16px); }
+    to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+  }
+
+  @keyframes drawLine {
+    to { stroke-dashoffset: 0; }
+  }
+
+  @keyframes drawCore {
+    to { stroke-dashoffset: 0; }
+  }
+
+  @keyframes coreIgnite {
+    from { opacity: 0; transform: translateX(-50%) scale(0.75); }
+    to   { opacity: 1; transform: translateX(-50%) scale(1); }
+  }
+
+  @keyframes cardUp {
+    from { opacity: 0; transform: translateX(-50%) translateY(16px); }
+    to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+  }
+
+  @keyframes pulseGlow {
+    from { opacity: 0.7; transform: scale(0.95); }
+    to   { opacity: 1; transform: scale(1.08); }
+  }
+
+  @keyframes cameraMove {
+    0%   { transform: scale(1.07) translateY(20px); }
+    50%  { transform: scale(1.01) translateY(0px); }
+    100% { transform: scale(1.09) translateY(-22px); }
+  }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div class="ambient-glow"></div>
+
+  <div class="camera">
+    <!-- Título superior -->
+    <div class="main-title">Los 3 elementos del <span>fuego</span></div>
+
+    <!-- Conexiones SVG del Triángulo del Fuego -->
+    <svg class="connections" viewBox="0 0 450 800">
+      <!-- Lados del triángulo exterior -->
+      <path class="line-path tri-left"  d="M 192 225 C 135 280, 105 360, 93 462" />
+      <path class="line-path tri-right" d="M 258 225 C 315 280, 345 360, 357 462" />
+      <path class="line-path tri-base"  d="M 135 500 L 315 500" />
+
+      <!-- Líneas naranjas que convergen en la reacción central -->
+      <path class="core-line to-core-1" d="M 225 275 L 225 338" />
+      <path class="core-line to-core-2" d="M 128 475 L 175 438" />
+      <path class="core-line to-core-3" d="M 322 475 L 275 438" />
+    </svg>
+
+    <!-- Vértice Superior: CALOR -->
+    <div class="element-node pos-calor">
+      <div class="node-icon">
+        <!-- Icono Chispa / Temperatura -->
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FF5E1A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/>
+        </svg>
+      </div>
+      <div class="node-title">Calor</div>
+      <div class="node-sub">Fricción o chispa</div>
+    </div>
+
+    <!-- Vértice Inferior Izquierdo: COMBUSTIBLE -->
+    <div class="element-node pos-combustible">
+      <div class="node-icon">
+        <!-- Icono Madera / Materia -->
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F5F5F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+          <path d="M2 17l10 5 10-5"/>
+          <path d="M2 12l10 5 10-5"/>
+        </svg>
+      </div>
+      <div class="node-title">Combustible</div>
+      <div class="node-sub">Madera o hierba seca</div>
+    </div>
+
+    <!-- Vértice Inferior Derecho: OXÍGENO -->
+    <div class="element-node pos-oxigeno">
+      <div class="node-icon">
+        <!-- Icono Aire / Oxígeno -->
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F5F5F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/>
+          <path d="M9.6 4.6A2 2 0 1 1 11 8H2"/>
+          <path d="M12.6 19.4A2 2 0 1 0 14 16H2"/>
+        </svg>
+      </div>
+      <div class="node-title">Oxígeno</div>
+      <div class="node-sub">Aire que alimenta</div>
+    </div>
+
+    <!-- Núcleo Central: COMBUSTIÓN -->
+    <div class="fire-core">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#FF5E1A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>
+      </svg>
+      <div class="core-label">LLAMA</div>
+    </div>
+
+    <!-- Tarjeta inferior de síntesis -->
+    <div class="summary-card">
+      <p>Si falta <strong>uno solo</strong> de estos tres elementos, la reacción se detiene y el fuego se apaga.</p>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

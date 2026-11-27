@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Personaje 3D Blanco - Track Right (9:16)</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background-color: #050505;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+
+  .stage {
+    position: relative;
+    width: 450px;
+    height: 800px;
+    background-color: #121212;
+    overflow: hidden;
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85);
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <canvas id="scene" width="450" height="800"></canvas>
+</div>
+
+<script>
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d');
+
+  const W = canvas.width;
+  const H = canvas.height;
+
+  // Paleta del proyecto
+  const BG_COLOR = '#121212';
+  const FIRE_ORANGE = '#FF5E1A';
+
+  // Proyección 3D con cámara que acompaña el movimiento hacia la derecha (Track Right)
+  const FOV = 520;
+  const CAMERA_Y = -10;
+  const CAMERA_Z = -380;
+
+  function project(x, y, z, camX) {
+    const dx = x - camX;
+    const dz = z - CAMERA_Z;
+    const scale = FOV / Math.max(dz, 50);
+    return {
+      x: W / 2 + dx * scale,
+      y: H * 0.50 + (y - CAMERA_Y) * scale,
+      scale: scale
+    };
+  }
+
+  // Dibuja una cápsula orgánica con sombreado 3D mate suave (estilo muñeco blanco continuo)
+  function drawSmoothLimb(p1, p2, r1, r2, camX, shadeBias = 0) {
+    const a = project(p1.x, p1.y, p1.z, camX);
+    const b = project(p2.x, p2.y, p2.z, camX);
+
+    const ra = r1 * a.scale;
+    const rb = r2 * b.scale;
+
+    const angle = Math.atan2(b.y - a.y, b.x - a.x);
+    const perp = angle + Math.PI / 2;
+
+    // Degradado perpendicular al eje de la extremidad para simular volumen 3D mate
+    const midX = (a.x + b.x) / 2;
+    const midY = (a.y + b.y) / 2;
+    const avgR = (ra + rb) / 2;
+
+    const grad = ctx.createLinearGradient(
+      midX - Math.cos(perp) * avgR,
+      midY - Math.sin(perp) * avgR,
+      midX + Math.cos(perp) * avgR,
+      midY + Math.sin(perp) * avgR
+    );
+
+    const cLight = shadeBias < 0 ? '#E8E8E3' : '#FAFAF7';
+    const cMid   = shadeBias < 0 ? '#CECEC8' : '#E5E5DF';
+    const cDark  = shadeBias < 0 ? '#9E9E98' : '#B8B8B2';
+
+    grad.addColorStop(0.0, cLight);
+    grad.addColorStop(0.55, cMid);
+    grad.addColorStop(1.0, cDark);
+
+    ctx.beginPath();
+    ctx.moveTo(a.x + Math.cos(perp) * ra, a.y + Math.sin(perp) * ra);
+    ctx.lineTo(b.x + Math.cos(perp) * rb, b.y + Math.sin(perp) * rb);
+    ctx.arc(b.x, b.y, rb, perp, perp + Math.PI);
+    ctx.lineTo(a.x - Math.cos(perp) * ra, a.y - Math.sin(perp) * ra);
+    ctx.arc(a.x, a.y, ra, perp + Math.PI, perp + Math.PI * 2);
+    ctx.closePath();
+
+    ctx.fillStyle = grad;
+    ctx.fill();
+  }
+
+  // Dibuja el pie redondeado tipo botín suave de la referencia
+  function drawShoe(ankle, foot, camX, isBack = false) {
+    const a = project(ankle.x, ankle.y, ankle.z, camX);
+    const f = project(foot.x, foot.y, foot.z, camX);
+
+    const rHeel = 14 * a.scale;
+    const rToe = 15 * f.scale;
+
+    const angle = Math.atan2(f.y - a.y, f.x - a.x);
+    const perp = angle + Math.PI / 2;
+
+    const grad = ctx.createLinearGradient(a.x, a.y - rHeel, f.x, f.y + rToe);
+    grad.addColorStop(0, isBack ? '#DFDFDA' : '#F7F7F3');
+    grad.addColorStop(0.65, isBack ? '#C5C5BF' : '#DCDCD6');
+    grad.addColorStop(1, isBack ? '#969690' : '#AEAEA8');
+
+    ctx.beginPath();
+    ctx.moveTo(a.x + Math.cos(perp) * rHeel, a.y + Math.sin(perp) * rHeel);
+    ctx.lineTo(f.x + Math.cos(perp) * rToe, f.y + Math.sin(perp) * rToe);
+    ctx.arc(f.x, f.y, rToe, perp, perp + Math.PI);
+    ctx.lineTo(a.x - Math.cos(perp) * rHeel, a.y - Math.sin(perp) * rHeel);
+    ctx.arc(a.x, a.y, rHeel, perp + Math.PI, perp + Math.PI * 2);
+    ctx.closePath();
+
+    ctx.fillStyle = grad;
+    ctx.fill();
+  }
+
+  // Dibuja la mano estilizada con pulgar y dedos curvados suaves
+  function drawHand(wrist, handTip, camX, isBack = false) {
+    const w = project(wrist.x, wrist.y, wrist.z, camX);
+    const h = project(handTip.x, handTip.y, handTip.z, camX);
+
+    const rw = 10 * w.scale;
+    const rh = 11 * h.scale;
+
+    const grad = ctx.createRadialGradient(
+      w.x - rw * 0.3, w.y - rw * 0.3, 2,
+      h.x, h.y, rh * 1.4
+    );
+    grad.addColorStop(0, isBack ? '#E2E2DC' : '#F8F8F4');
+    grad.addColorStop(1, isBack ? '#A4A49E' : '#BEBEB8');
+
+    // Palma redondeada
+    ctx.beginPath();
+    ctx.ellipse((w.x + h.x) / 2, (w.y + h.y) / 2, rw * 1.05, rh * 1.25, -0.25, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Dedo pulgar apuntando ligeramente hacia adelante
+    ctx.beginPath();
+    ctx.ellipse(h.x + rw * 0.75, h.y - rh * 0.1, rw * 0.45, rh * 0.65, 0.45, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+  }
+
+  // Escenario con efecto Track Right (paralaje en fondo, cuadrícula y partículas)
+  function drawEnvironment(t, camX) {
+    const floorY = 148;
+
+    // Halo cálido ambiental que se desplaza suavemente con paralaje
+    const glowX = W * 0.52 - ((camX * 0.15) % 120);
+    const glow = ctx.createRadialGradient(glowX, H * 0.46, 15, glowX, H * 0.46, 310);
+    glow.addColorStop(0, 'rgba(255, 94, 26, 0.15)');
+    glow.addColorStop(0.6, 'rgba(245, 245, 240, 0.03)');
+    glow.addColorStop(1, 'rgba(18, 18, 18, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+
+    // Marcadores verticales de fondo (paralaje lejano para reforzar el Track Right)
+    const farSpacing = 180;
+    const farOffset = (camX * 0.35) % farSpacing;
+    ctx.strokeStyle = 'rgba(245, 245, 240, 0.04)';
+    ctx.lineWidth = 1;
+    for (let x = -farSpacing; x <= W + farSpacing; x += farSpacing) {
+      const drawX = x - farOffset;
+      ctx.beginPath();
+      ctx.moveTo(drawX, 90);
+      ctx.lineTo(drawX, H * 0.56);
+      ctx.stroke();
+    }
+
+    // Suelo en perspectiva avanzando hacia la derecha junto con la cámara
+    const gridSpacing = 95;
+    const startWorldX = Math.floor((camX - 500) / gridSpacing) * gridSpacing;
+    const endWorldX = camX + 500;
+
+    // Líneas transversales del suelo (desfilan hacia la izquierda mientras la cámara hace Track Right)
+    for (let wx = startWorldX; wx <= endWorldX; wx += gridSpacing) {
+      const pFar = project(wx, floorY, 260, camX);
+      const pNear = project(wx, floorY, -180, camX);
+
+      ctx.strokeStyle = 'rgba(245, 245, 240, 0.09)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(pFar.x, pFar.y);
+      ctx.lineTo(pNear.x, pNear.y);
+      ctx.stroke();
+    }
+
+    // Líneas horizontales de profundidad en el suelo
+    for (let z = -140; z <= 240; z += 76) {
+      const pL = project(camX - 450, floorY, z, camX);
+      const pR = project(camX + 450, floorY, z, camX);
+      const alpha = Math.max(0.03, 0.14 - (z + 140) / 3200);
+      ctx.strokeStyle = `rgba(245, 245, 240, ${alpha})`;
+      ctx.beginPath();
+      ctx.moveTo(pL.x, pL.y);
+      ctx.lineTo(pR.x, pR.y);
+      ctx.stroke();
+    }
+
+    // Pequeños nodos flotantes minimalistas en paralaje
+    const nodes = [
+      { wx: 180, wy: -155, wz: 120 },
+      { wx: 460, wy: -120, wz: 160 },
+      { wx: 760, wy: -165, wz: 110 },
+      { wx: 1050, wy: -130, wz: 150 }
+    ];
+    nodes.forEach((n, idx) => {
+      const loopedX = ((n.wx - camX * 0.65) % 950 + 950) % 950 - 150;
+      const py = H * 0.50 + n.wy + Math.sin(t * 2 + idx) * 6;
+      ctx.beginPath();
+      ctx.arc(loopedX, py, 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = idx % 2 === 0 ? 'rgba(255, 94, 26, 0.45)' : 'rgba(245, 245, 240, 0.25)';
+      ctx.fill();
+    });
+  }
+
+  let startTime = null;
+
+  function render(timestamp) {
+    if (!startTime) startTime = timestamp;
+    const t = (timestamp - startTime) / 1000;
+
+    ctx.fillStyle = BG_COLOR;
+    ctx.fillRect(0, 0, W, H);
+
+    // Velocidad de desplazamiento hacia la derecha (+X)
+    const walkSpeed = 115;
+    const charX = t * walkSpeed;
+
+    // Cámara en movimiento TRACK RIGHT: sigue al personaje con un ligero retraso orgánico
+    // dejando un poco de aire a la derecha hacia donde camina
+    const camX = charX + 26 + Math.sin(t * 1.4) * 6;
+
+    drawEnvironment(t, camX);
+
+    // Ciclo de caminata (ángulo tres cuartos mirando hacia la derecha)
+    const freq = 4.6;
+    const phase = t * freq;
+
+    // Rebote vertical suave al dar cada paso
+    const bobY = -Math.abs(Math.sin(phase)) * 6.5;
+    // Inclinación ligera hacia adelante al caminar
+    const leanX = 6;
+
+    // Puntos anatómicos con las proporciones exactas de la imagen de referencia:
+    // cabeza esférica grande, cuello corto y suave, torso compacto, extremidades gruesas
+    const pelvis = { x: charX, y: 34 + bobY, z: 0 };
+    const torsoMid = { x: charX + leanX * 0.5, y: 2 + bobY, z: 0 };
+    const chest = { x: charX + leanX, y: -26 + bobY, z: 0 };
+    const neck = { x: charX + leanX + 2, y: -44 + bobY, z: 0 };
+    const head = { x: charX + leanX + 5, y: -96 + bobY, z: 0 };
+
+    // Sombra de contacto en el suelo bajo el personaje
+    const shadowP = project(charX + 4, 148, 0, camX);
+    const sScale = 1 - Math.abs(Math.sin(phase)) * 0.12;
+    ctx.beginPath();
+    ctx.ellipse(shadowP.x, shadowP.y, 58 * sScale, 15 * sScale, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+    ctx.fill();
+
+    // Cálculo de piernas (vista 3/4 perfil hacia la derecha: avance en +X, separación de cadera en Z)
+    function getLeg(zSide, pOffset) {
+      const a = phase + pOffset;
+      const hip = { x: pelvis.x - 2, y: pelvis.y + 8, z: zSide * 19 };
+
+      const swing = Math.sin(a) * 0.48;
+      const kneeFlex = Math.max(0, -Math.cos(a)) * 0.72 + 0.08;
+
+      const thighLen = 48;
+      const shinLen = 48;
+
+      const knee = {
+        x: hip.x + Math.sin(swing) * thighLen,
+        y: hip.y + Math.cos(swing) * thighLen,
+        z: hip.z
+      };
+
+      const shinAngle = swing - kneeFlex;
+      const ankle = {
+        x: knee.x + Math.sin(shinAngle) * shinLen,
+        y: knee.y + Math.cos(shinAngle) * shinLen,
+        z: knee.z
+      };
+
+      const foot = {
+        x: ankle.x + 22,
+        y: ankle.y + 6,
+        z: ankle.z
+      };
+
+      return { hip, knee, ankle, foot, z: zSide };
+    }
+
+    // Cálculo de brazos (balanceo opuesto a las piernas)
+    function getArm(zSide, pOffset) {
+      const a = phase + pOffset;
+      const shoulder = {
+        x: chest.x - 2,
+        y: chest.y + 4,
+        z: zSide * 31
+      };
+
+      const swing = Math.sin(a) * 0.44;
+      const elbowBend = Math.max(0.18, Math.sin(a) * 0.3 + 0.35);
+
+      const upperLen = 40;
+      const lowerLen = 36;
+
+      const elbow = {
+        x: shoulder.x + Math.sin(swing) * upperLen,
+        y: shoulder.y + Math.cos(swing) * upperLen,
+        z: shoulder.z + zSide * 3
+      };
+
+      const lowerAngle = swing + elbowBend;
+      const wrist = {
+        x: elbow.x + Math.sin(lowerAngle) * lowerLen,
+        y: elbow.y + Math.cos(lowerAngle) * lowerLen,
+        z: elbow.z
+      };
+
+      const handTip = {
+        x: wrist.x + 7,
+        y: wrist.y + 10,
+        z: wrist.z
+      };
+
+      return { shoulder, elbow, wrist, handTip, z: zSide };
+    }
+
+    // zSide = +1 está más lejos de la cámara (brazo/pierna izquierdos del muñeco)
+    // zSide = -1 está más cerca de la cámara (brazo/pierna derechos del muñeco)
+    const backLeg = getLeg(1, Math.PI);
+    const frontLeg = getLeg(-1, 0);
+    const backArm = getArm(1, 0);
+    const frontArm = getArm(-1, Math.PI);
+
+    // 1. Brazo trasero
+    drawSmoothLimb(backArm.shoulder, backArm.elbow, 11.5, 9.5, camX, -1);
+    drawSmoothLimb(backArm.elbow, backArm.wrist, 9.5, 8.2, camX, -1);
+    drawHand(backArm.wrist, backArm.handTip, camX, true);
+
+    // 2. Pierna trasera
+    drawSmoothLimb(backLeg.hip, backLeg.knee, 15.5, 13.5, camX, -1);
+    drawSmoothLimb(backLeg.knee, backLeg.ankle, 13.5, 12.5, camX, -1);
+    drawShoe(backLeg.ankle, backLeg.foot, camX, true);
+
+    // 3. Torso continuo, cuello suave y cabeza esférica grande (idéntico a la referencia)
+    drawSmoothLimb(pelvis, torsoMid, 31, 29, camX, 1);
+    drawSmoothLimb(torsoMid, chest, 29, 31, camX, 1);
+    // Hombros redondeados suaves
+    drawSmoothLimb(
+      { x: chest.x, y: chest.y + 2, z: -22 },
+      { x: chest.x, y: chest.y + 2, z: 22 },
+      16, 16, camX, 1
+    );
+    // Cuello corto integrado
+    drawSmoothLimb(chest, neck, 17, 15, camX, 1);
+
+    // Cabeza esférica grande sin rostro con sombreado 3D volumétrico
+    const hProj = project(head.x, head.y, head.z, camX);
+    const headR = 52 * hProj.scale;
+
+    const headGrad = ctx.createRadialGradient(
+      hProj.x - headR * 0.25,
+      hProj.y - headR * 0.35,
+      headR * 0.08,
+      hProj.x,
+      hProj.y,
+      headR * 1.05
+    );
+    headGrad.addColorStop(0.0, '#FFFFFF');
+    headGrad.addColorStop(0.45, '#ECECE7');
+    headGrad.addColorStop(0.82, '#C2C2BC');
+    headGrad.addColorStop(1.0, '#8E8E88');
+
+    ctx.beginPath();
+    ctx.arc(hProj.x, hProj.y, headR, 0, Math.PI * 2);
+    ctx.fillStyle = headGrad;
+    ctx.fill();
+
+    // Sutil luz de borde cálida (rim light) en la parte frontal de la cabeza
+    ctx.beginPath();
+    ctx.arc(hProj.x, hProj.y, headR - 1, -0.5, 0.7);
+    ctx.strokeStyle = 'rgba(255, 94, 26, 0.28)';
+    ctx.lineWidth = 2 * hProj.scale;
+    ctx.stroke();
+
+    // 4. Pierna delantera
+    drawSmoothLimb(frontLeg.hip, frontLeg.knee, 16, 14, camX, 1);
+    drawSmoothLimb(frontLeg.knee, frontLeg.ankle, 14, 13, camX, 1);
+    drawShoe(frontLeg.ankle, frontLeg.foot, camX, false);
+
+    // 5. Brazo delantero
+    drawSmoothLimb(frontArm.shoulder, frontArm.elbow, 12, 10, camX, 1);
+    drawSmoothLimb(frontArm.elbow, frontArm.wrist, 10, 8.5, camX, 1);
+    drawHand(frontArm.wrist, frontArm.handTip, camX, false);
+
+    requestAnimationFrame(render);
+  }
+
+  requestAnimationFrame(render);
+</script>
+
+</body>
+</html>
